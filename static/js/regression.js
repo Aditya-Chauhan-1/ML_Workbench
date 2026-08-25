@@ -11,6 +11,8 @@ let selectedTarget = "";
 // Render Regression Module
 // ==========================================
 
+let currentRegressionAlgo = "linear";
+
 function renderRegressionModule() {
 
     const container = document.getElementById("regressionSection");
@@ -18,85 +20,88 @@ function renderRegressionModule() {
     if (!container) return;
 
     container.innerHTML = `
-
-    <div class="card shadow border-0 rounded-4 mt-4">
-
-        <div class="card-body">
-
-            <h3 class="mb-4">
-
-                <i class="fas fa-chart-line text-primary"></i>
-
-                Regression Algorithms
-
-            </h3>
-
-            <ul class="nav nav-tabs" id="regressionTabs">
-
-                <li class="nav-item">
-
-                    <button
-                        class="nav-link active"
-                        onclick="switchRegressionTab('linear')">
-
-                        Linear Regression
-
-                    </button>
-
-                </li>
-
-                <li class="nav-item">
-
-                    <button
-                        class="nav-link"
-                        onclick="switchRegressionTab('polynomial')">
-
-                        Polynomial Regression
-
-                    </button>
-
-                </li>
-
-            </ul>
-
-            <div class="mt-4" id="regressionContent"></div>
-
+    <div>
+        <ul class="nav nav-tabs" id="regressionTabs">
+            <li class="nav-item">
+                <button class="nav-link active" data-algo="linear" onclick="switchRegressionTab('linear')">
+                    Linear Regression
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link" data-algo="polynomial" onclick="switchRegressionTab('polynomial')">
+                    Polynomial Regression
+                </button>
+            </li>
+        </ul>
+        <div class="mt-4" id="regressionContent">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Target Column</label>
+                    <select id="targetColumn" class="form-select"></select>
+                </div>
+                <div class="col-md-4 d-none" id="polyDegreeCol">
+                    <label class="form-label">Polynomial Degree</label>
+                    <select id="polyDegree" class="form-select">
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                    </select>
+                </div>
+                <div class="col-md-8" id="regressionFeatureCol">
+                    <label class="form-label">Feature Columns</label>
+                    <div id="featureColumns" class="border rounded p-3" style="height:180px;overflow:auto;"></div>
+                </div>
+            </div>
+            <div class="mt-4">
+                <button class="btn btn-primary" id="regressionTrainBtn" onclick="runLinearRegression()">
+                    <i class="fas fa-play"></i>
+                    Train Linear Regression
+                </button>
+            </div>
+            <div id="linearResult" class="mt-4"></div>
+            <div id="polyResult" class="mt-4"></div>
         </div>
-
     </div>
-
     `;
 
-    renderLinearRegression();
+    const targetSelect = document.getElementById("targetColumn");
+    if (targetSelect) {
+        targetSelect.addEventListener("change", () => populateRegressionColumns(false, mlDatasetInfo));
+    }
+
+    populateRegressionColumns(false, mlDatasetInfo);
 
 }
 
-// ==========================================
-// Switch Tabs
-// ==========================================
-
 function switchRegressionTab(type){
 
-    document.querySelectorAll("#regressionTabs .nav-link")
-    .forEach(btn=>btn.classList.remove("active"));
+    currentRegressionAlgo = type;
 
-    if(type==="linear"){
+    document.querySelectorAll("#regressionTabs .nav-link").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-algo") === type);
+    });
 
-        document.querySelectorAll("#regressionTabs .nav-link")[0]
-        .classList.add("active");
+    const degreeCol = document.getElementById("polyDegreeCol");
+    const featureCol = document.getElementById("regressionFeatureCol");
+    const trainBtn = document.getElementById("regressionTrainBtn");
 
-        renderLinearRegression();
+    if (degreeCol) degreeCol.classList.toggle("d-none", type !== "polynomial");
+    if (featureCol) featureCol.className = type === "polynomial" ? "col-md-4" : "col-md-8";
 
+    if (trainBtn) {
+        if (type === "polynomial") {
+            trainBtn.className = "btn btn-success";
+            trainBtn.setAttribute("onclick", "runPolynomialRegression()");
+            trainBtn.innerHTML = `<i class="fas fa-play"></i> Train Polynomial Regression`;
+        } else {
+            trainBtn.className = "btn btn-primary";
+            trainBtn.setAttribute("onclick", "runLinearRegression()");
+            trainBtn.innerHTML = `<i class="fas fa-play"></i> Train Linear Regression`;
+        }
     }
 
-    else{
-
-        document.querySelectorAll("#regressionTabs .nav-link")[1]
-        .classList.add("active");
-
-        renderPolynomialRegression();
-
-    }
+    populateRegressionColumns(type === "polynomial", mlDatasetInfo);
 
 }
 
@@ -105,6 +110,8 @@ function switchRegressionTab(type){
 // ==========================================
 
 function renderLinearRegression(){
+    populateRegressionColumns(false, mlDatasetInfo);
+    return;
 
     document.getElementById("regressionContent").innerHTML=`
 
@@ -172,6 +179,8 @@ function renderLinearRegression(){
 // ==========================================
 
 function renderPolynomialRegression(){
+    populateRegressionColumns(true, mlDatasetInfo);
+    return;
 
     document.getElementById("regressionContent").innerHTML=`
 
@@ -262,78 +271,44 @@ function renderPolynomialRegression(){
 // Populate Columns
 // ==========================================
 
-function populateRegressionColumns(polynomial=false){
+function populateRegressionColumns(polynomial=false, info){
 
-    fetch("/dataset-info")
+    const apply = (dataset) => {
+        if (!dataset) return;
+        regressionColumns = Array.isArray(dataset.numeric_columns) && dataset.numeric_columns.length
+            ? dataset.numeric_columns
+            : (dataset.all_columns || []);
 
-    .then(response=>response.json())
+        const targetSelect = document.getElementById("targetColumn") || document.getElementById("polyTarget");
+        const featureBox = document.getElementById("featureColumns") || document.getElementById("polyFeatures");
+        if (!targetSelect || !featureBox) return;
 
-    .then(info=>{
-
-        if (info.error || !Array.isArray(info.numeric_columns)) {
-            if (info.error) showToast(info.error, "warning");
-            return;
+        const previousTarget = targetSelect.value;
+        targetSelect.innerHTML = regressionColumns.map(col => `<option value="${col}">${col}</option>`).join("");
+        if (previousTarget && regressionColumns.includes(previousTarget)) {
+            targetSelect.value = previousTarget;
         }
 
-        regressionColumns=info.numeric_columns;
+        fillFeatureCheckboxes(featureBox, regressionColumns, targetSelect.value);
+    };
 
-        const targetSelect=document.getElementById(
-            polynomial ? "polyTarget":"targetColumn"
-        );
+    info = info || mlDatasetInfo;
+    if (info && (info.numeric_columns?.length || info.all_columns?.length)) {
+        apply(info);
+        return;
+    }
 
-        if (!targetSelect) return;
-        targetSelect.innerHTML="";
-
-        regressionColumns.forEach(col=>{
-
-            targetSelect.innerHTML+=`
-
-            <option value="${col}">
-
-                ${col}
-
-            </option>
-
-            `;
-
-        });
-
-        const featureBox=document.getElementById(
-            polynomial ? "polyFeatures":"featureColumns"
-        );
-
-        featureBox.innerHTML="";
-
-        regressionColumns.forEach(col=>{
-
-            featureBox.innerHTML+=`
-
-            <div class="form-check">
-
-                <input
-                    class="form-check-input"
-                    type="checkbox"
-                    value="${col}">
-
-                <label class="form-check-label">
-
-                    ${col}
-
-                </label>
-
-            </div>
-
-            `;
-
-        });
-
-    })
-
-    .catch(error=>{
-
-        console.error(error);
-
-    });
+    fetch("/dataset-info")
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                showToast(data.error, "warning");
+                return;
+            }
+            mlDatasetInfo = data;
+            apply(data);
+        })
+        .catch(error => console.error(error));
 
 }
 
@@ -343,19 +318,13 @@ function populateRegressionColumns(polynomial=false){
 
 function getSelectedRegressionFeatures(containerId){
 
-    const checked=document.querySelectorAll(
-        "#" + containerId + " input:checked"
-    );
+    const box = document.getElementById(containerId) || document.getElementById("featureColumns");
+    const checked = box ? box.querySelectorAll("input:checked") : [];
+    const features = Array.from(checked).map(item => item.value);
+    if (features.length) return features;
 
-    const features=[];
-
-    checked.forEach(item=>{
-
-        features.push(item.value);
-
-    });
-
-    return features;
+    const target = document.getElementById("targetColumn")?.value || document.getElementById("polyTarget")?.value;
+    return (regressionColumns || []).filter(col => col !== target);
 
 }
 
@@ -366,7 +335,7 @@ function getSelectedRegressionFeatures(containerId){
 
 function runPolynomialRegression() {
 
-    const target = document.getElementById("polyTarget").value;
+    const target = document.getElementById("polyTarget")?.value || document.getElementById("targetColumn")?.value;
     const features = getSelectedRegressionFeatures("polyFeatures");
     const degree = Number(document.getElementById("polyDegree")?.value || 2);
 
@@ -376,7 +345,7 @@ function runPolynomialRegression() {
     }
 
     if (features.length === 0) {
-        showToast("Please select at least one feature.","warning");
+        showToast("Please upload a dataset first.","warning");
         return;
     }
 
@@ -413,7 +382,7 @@ function runPolynomialRegression() {
 
 function runLinearRegression() {
 
-    const target = document.getElementById("targetColumn").value;
+    const target = document.getElementById("targetColumn")?.value;
 
     const features = getSelectedRegressionFeatures("featureColumns");
 
@@ -426,7 +395,7 @@ function runLinearRegression() {
 
     if (features.length === 0) {
 
-        showToast("Please select at least one feature.","warning");
+        showToast("Please upload a dataset first.","warning");
         return;
 
     }
@@ -503,53 +472,37 @@ function displayPolynomialRegressionResult(result){
 
             </h4>
 
-            <div class="row">
+            <div class="stat-grid">
 
-                <div class="col-md-3">
+                <div class="result-card">
 
-                    <div class="result-card">
+                    <h3>${Number(result.r2).toFixed(4)}</h3>
 
-                        <h3>${Number(result.r2).toFixed(4)}</h3>
-
-                        <p>R² Score</p>
-
-                    </div>
+                    <p>R² Score</p>
 
                 </div>
 
-                <div class="col-md-3">
+                <div class="result-card">
 
-                    <div class="result-card">
+                    <h3>${Number(result.mae).toFixed(4)}</h3>
 
-                        <h3>${Number(result.mae).toFixed(4)}</h3>
-
-                        <p>MAE</p>
-
-                    </div>
+                    <p>MAE</p>
 
                 </div>
 
-                <div class="col-md-3">
+                <div class="result-card">
 
-                    <div class="result-card">
+                    <h3>${Number(result.mse).toFixed(4)}</h3>
 
-                        <h3>${Number(result.mse).toFixed(4)}</h3>
-
-                        <p>MSE</p>
-
-                    </div>
+                    <p>MSE</p>
 
                 </div>
 
-                <div class="col-md-3">
+                <div class="result-card">
 
-                    <div class="result-card">
+                    <h3>${Number(result.rmse).toFixed(4)}</h3>
 
-                        <h3>${Number(result.rmse).toFixed(4)}</h3>
-
-                        <p>RMSE</p>
-
-                    </div>
+                    <p>RMSE</p>
 
                 </div>
 
@@ -575,6 +528,7 @@ function displayPolynomialRegressionResult(result){
     `;
 
     document.getElementById("polyResult").innerHTML=html;
+    if (typeof publishResult === "function") publishResult(html);
 
     if(result.actual && result.predicted){
 
@@ -606,53 +560,37 @@ function displayLinearRegressionResult(result){
 
             </h4>
 
-            <div class="row">
+            <div class="stat-grid">
 
-                <div class="col-md-3">
+                <div class="result-card">
 
-                    <div class="result-card">
+                    <h3>${Number(result.r2).toFixed(4)}</h3>
 
-                        <h3>${Number(result.r2).toFixed(4)}</h3>
-
-                        <p>R² Score</p>
-
-                    </div>
+                    <p>R² Score</p>
 
                 </div>
 
-                <div class="col-md-3">
+                <div class="result-card">
 
-                    <div class="result-card">
+                    <h3>${Number(result.mae).toFixed(4)}</h3>
 
-                        <h3>${Number(result.mae).toFixed(4)}</h3>
-
-                        <p>MAE</p>
-
-                    </div>
+                    <p>MAE</p>
 
                 </div>
 
-                <div class="col-md-3">
+                <div class="result-card">
 
-                    <div class="result-card">
+                    <h3>${Number(result.mse).toFixed(4)}</h3>
 
-                        <h3>${Number(result.mse).toFixed(4)}</h3>
-
-                        <p>MSE</p>
-
-                    </div>
+                    <p>MSE</p>
 
                 </div>
 
-                <div class="col-md-3">
+                <div class="result-card">
 
-                    <div class="result-card">
+                    <h3>${Number(result.rmse).toFixed(4)}</h3>
 
-                        <h3>${Number(result.rmse).toFixed(4)}</h3>
-
-                        <p>RMSE</p>
-
-                    </div>
+                    <p>RMSE</p>
 
                 </div>
 
@@ -667,6 +605,16 @@ function displayLinearRegressionResult(result){
                 </a>
             </div>
 
+            ${result.coefficients ? `
+            <h5 class="mt-3">Coefficients</h5>
+            <ul class="list-group mb-3">
+                ${Object.entries(result.coefficients).map(([name, value]) =>
+                    `<li class="list-group-item d-flex justify-content-between"><span>${name}</span><strong>${Number(value).toFixed(4)}</strong></li>`
+                ).join("")}
+            </ul>
+            <p><strong>Intercept:</strong> ${Number(result.intercept).toFixed(4)}</p>
+            ` : ""}
+
             <div id="predictionTable"></div>
 
             <div id="regressionChart" class="mt-4"></div>
@@ -678,6 +626,7 @@ function displayLinearRegressionResult(result){
     `;
 
     document.getElementById("linearResult").innerHTML=html;
+    if (typeof publishResult === "function") publishResult(html);
 
     if(result.actual && result.predicted){
 

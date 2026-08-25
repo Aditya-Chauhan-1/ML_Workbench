@@ -15,58 +15,52 @@ const uploadSection = document.getElementById("uploadSection");
 function renderUploadSection() {
 
     uploadSection.innerHTML = `
-    <div class="card shadow-lg border-0 rounded-4 mt-4">
-
+    <div class="card border-0">
         <div class="card-body">
-
-            <h3 class="mb-4">
-                <i class="fas fa-file-csv text-primary"></i>
-                Upload CSV Dataset
-            </h3>
+            <div class="section-title">
+                <i class="fas fa-file-csv"></i>
+                <div>
+                    <h3 class="mb-0">Upload CSV dataset</h3>
+                    <p class="text-muted mb-0">Drag a file in, or browse from your computer.</p>
+                </div>
+            </div>
 
             <div id="dropArea" class="drop-area">
-
-                <i class="fas fa-cloud-upload-alt fa-4x text-primary mb-3"></i>
-
-                <h5>Drag & Drop CSV File</h5>
-
-                <p class="text-muted">or</p>
-
-                <input
-                    type="file"
-                    id="csvFile"
-                    accept=".csv"
-                    hidden>
-
-                <button
-                    class="btn btn-primary"
-                    id="browseBtn">
-
-                    Browse File
-
+                <i class="fas fa-cloud-upload-alt fa-4x mb-3"></i>
+                <h5>Drag & drop CSV file</h5>
+                <p class="text-muted">Only .csv files are supported</p>
+                <input type="file" id="csvFile" accept=".csv" hidden>
+                <button class="btn btn-primary" id="browseBtn">
+                    <i class="fas fa-folder-open me-2"></i>
+                    Browse file
                 </button>
-
             </div>
 
-            <div
-                class="progress mt-4 d-none"
-                id="uploadProgress">
-
-                <div
-                    class="progress-bar progress-bar-striped progress-bar-animated"
-                    id="progressBar"
-                    style="width:0%">
-
+            <div class="progress mt-4 d-none" id="uploadProgress">
+                <div class="progress-bar progress-bar-striped progress-bar-animated" id="progressBar" style="width:0%">
                     0%
-
                 </div>
-
             </div>
 
+            <div class="sample-grid">
+                <button type="button" class="sample-card iris" onclick="loadSample('classification')">
+                    <i class="fas fa-leaf"></i>
+                    <strong>Iris sample</strong>
+                    <span>Classification • 150 rows</span>
+                </button>
+                <button type="button" class="sample-card diabetes" onclick="loadSample('regression')">
+                    <i class="fas fa-heart-pulse"></i>
+                    <strong>Diabetes sample</strong>
+                    <span>Regression • medical scores</span>
+                </button>
+                <button type="button" class="sample-card clusters" onclick="loadSample('clustering')">
+                    <i class="fas fa-circle-nodes"></i>
+                    <strong>Clusters sample</strong>
+                    <span>K-Means • 2D blobs</span>
+                </button>
+            </div>
             <div id="fileInfo" class="mt-4"></div>
-
         </div>
-
     </div>
     `;
 
@@ -263,9 +257,7 @@ function sendDataset(file) {
         bar.style.width = "100%";
         bar.innerHTML = "100%";
 
-        showToast("Dataset Uploaded Successfully", "success");
-
-        loadDatasetInformation();
+        applyLoadedDataset(data, "Dataset Uploaded Successfully");
 
     })
 
@@ -297,16 +289,12 @@ function loadDatasetInformation() {
 
             displayDatasetPreview();
 
-            if (typeof updateChartDataset === "function") {
-                updateChartDataset(info);
-            }
-
-            if (typeof populateTargetDropdown === "function") {
-                populateTargetDropdown(info.all_columns);
-            }
-
-            if (typeof populateFeatureSelector === "function") {
-                populateFeatureSelector(info.all_columns);
+            if (typeof setDatasetInfo === "function") {
+                setDatasetInfo(info);
+            } else {
+                if (typeof updateChartDataset === "function") updateChartDataset(info);
+                if (typeof populateTargetDropdown === "function") populateTargetDropdown(info.all_columns);
+                if (typeof populateFeatureSelector === "function") populateFeatureSelector(info.all_columns);
             }
 
         })
@@ -329,109 +317,46 @@ function displayDatasetSummary(info) {
     const datasetSection = document.getElementById("datasetSection");
 
     datasetSection.innerHTML = `
-
-    <div class="card shadow border-0 rounded-4 mt-4">
-
+    <div class="card border-0">
         <div class="card-body">
-
-            <h3 class="mb-4">
-
-                <i class="fas fa-database text-success"></i>
-
-                Dataset Summary
-
-            </h3>
-
-            <div class="row">
-
-                <div class="col-md-3">
-
-                    <div class="result-card">
-
-                        <h3>${datasetInfo.rows}</h3>
-
-                        <p>Total Rows</p>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-3">
-
-                    <div class="result-card">
-
-                        <h3>${datasetInfo.columns}</h3>
-
-                        <p>Total Columns</p>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-3">
-
-                    <div class="result-card">
-
-                        <h3>${datasetInfo.missing_values}</h3>
-
-                        <p>Missing Values</p>
-
-                    </div>
-
-                </div>
-
-                <div class="col-md-3">
-
-                    <div class="result-card">
-
-                        <h3>${info.numeric_columns.length}</h3>
-
-                        <p>Numeric Columns</p>
-
-                    </div>
-
-                </div>
-
+            <div class="section-title">
+                <i class="fas fa-database"></i>
+                <h3 class="mb-0">Dataset summary</h3>
             </div>
-
-            <hr>
-
+            <div class="stat-grid">
+                <div class="result-card">
+                    <h3>${datasetInfo.rows}</h3>
+                    <p>Total Rows</p>
+                </div>
+                <div class="result-card">
+                    <h3>${datasetInfo.columns}</h3>
+                    <p>Total Columns</p>
+                </div>
+                <div class="result-card">
+                    <h3>${datasetInfo.missing_values}</h3>
+                    <p>Missing Values</p>
+                </div>
+                <div class="result-card">
+                    <h3>${info.numeric_columns.length}</h3>
+                    <p>Numeric Columns</p>
+                </div>
+            </div>
             <div class="row mt-4">
-
                 <div class="col-md-6">
-
-                    <h5>Numeric Columns</h5>
-
+                    <h5>Numeric columns</h5>
                     <ul class="list-group">
-
-                        ${info.numeric_columns.map(col => `
-                            <li class="list-group-item">${col}</li>
-                        `).join("")}
-
+                        ${info.numeric_columns.map(col => `<li class="list-group-item">${col}</li>`).join("")}
                     </ul>
-
                 </div>
-
                 <div class="col-md-6">
-
-                    <h5>Categorical Columns</h5>
-
+                    <h5>Categorical columns</h5>
                     <ul class="list-group">
-
-                        ${info.categorical_columns.map(col => `
-                            <li class="list-group-item">${col}</li>
-                        `).join("")}
-
+                        ${info.categorical_columns.map(col => `<li class="list-group-item">${col}</li>`).join("")}
                     </ul>
-
                 </div>
-
             </div>
-
         </div>
-
     </div>
-
     `;
 
 }
@@ -455,27 +380,16 @@ function displayDatasetPreview() {
     const columns = Object.keys(datasetPreview[0]);
 
     let table = `
-
-    <div class="card shadow border-0 rounded-4 mt-4">
-
+    <div class="card border-0">
         <div class="card-body">
-
-            <h3>
-
-                <i class="fas fa-table text-primary"></i>
-
-                Dataset Preview
-
-            </h3>
-
+            <div class="section-title">
+                <i class="fas fa-table"></i>
+                <h3 class="mb-0">Dataset preview</h3>
+            </div>
             <div class="table-responsive mt-3">
-
             <table class="table table-bordered table-hover">
-
                 <thead>
-
                     <tr>
-
     `;
 
     columns.forEach(column => {
@@ -677,9 +591,54 @@ function getDatasetPreview() {
 
 }
 
-// ==========================================
-// Auto Initialize
-// ==========================================
+function applyLoadedDataset(data, message) {
+    datasetInfo = data;
+    datasetPreview = data.preview || [];
+    updateDashboard(data);
+    loadDatasetInfo();
+    loadDatasetInformation();
+    const hero = document.querySelector(".hero-card .empty-state p");
+    if (hero) {
+        hero.textContent = `Loaded ${data.rows || 0} rows × ${data.columns || 0} columns. Ready to train.`;
+    }
+    if (message) showToast(message, "success");
+}
+
+function loadSample(kind) {
+    if (typeof showLoader === "function") showLoader();
+    fetch("/sample/" + kind)
+        .then(response => response.json())
+        .then(data => {
+            if (typeof hideLoader === "function") hideLoader();
+            if (data.error) {
+                showToast(data.error, "danger");
+                return;
+            }
+            const names = {
+                classification: "Iris classification sample",
+                iris: "Iris classification sample",
+                regression: "Diabetes regression sample",
+                diabetes: "Diabetes regression sample",
+                clustering: "Cluster sample",
+                blobs: "Cluster sample"
+            };
+            const fileInfo = document.getElementById("fileInfo");
+            if (fileInfo) {
+                fileInfo.innerHTML = `
+                    <div class="alert alert-success">
+                        <h5><i class="fas fa-database"></i> ${names[kind] || "Sample dataset"}</h5>
+                        <p class="mb-0">${data.rows} rows, ${data.columns} columns</p>
+                    </div>
+                `;
+            }
+            applyLoadedDataset(data, (names[kind] || "Sample") + " loaded");
+        })
+        .catch(error => {
+            if (typeof hideLoader === "function") hideLoader();
+            console.error(error);
+            showToast("Unable to load sample dataset.", "danger");
+        });
+}
 
 document.addEventListener("DOMContentLoaded", () => {
 

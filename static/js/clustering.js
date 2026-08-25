@@ -10,21 +10,15 @@ function renderClusteringModule() {
     if (!container) return;
 
     container.innerHTML = `
-    <div class="card shadow border-0 rounded-4 mt-4">
-        <div class="card-body">
-            <h3 class="mb-4">
-                <i class="fas fa-project-diagram text-primary"></i>
-                Clustering Algorithms
-            </h3>
-            <ul class="nav nav-tabs" id="clusteringTabs">
-                <li class="nav-item">
-                    <button class="nav-link active" onclick="switchClusteringTab('kmeans')">
-                        K-Means
-                    </button>
-                </li>
-            </ul>
-            <div class="mt-4" id="clusteringContent"></div>
-        </div>
+    <div>
+        <ul class="nav nav-tabs" id="clusteringTabs">
+            <li class="nav-item">
+                <button class="nav-link active" onclick="switchClusteringTab('kmeans')">
+                    K-Means
+                </button>
+            </li>
+        </ul>
+        <div class="mt-4" id="clusteringContent"></div>
     </div>
     `;
 
@@ -63,29 +57,34 @@ function renderKmeansClustering() {
     populateClusteringColumns();
 }
 
-function populateClusteringColumns() {
+function populateClusteringColumns(info) {
+    const apply = (dataset) => {
+        if (!dataset) return;
+        clusteringColumns = (dataset.numeric_columns && dataset.numeric_columns.length)
+            ? dataset.numeric_columns
+            : (dataset.all_columns || []);
+        const featureBox = document.getElementById("clusteringFeatures");
+        if (!featureBox) return;
+        fillFeatureCheckboxes(featureBox, clusteringColumns);
+    };
+
+    info = info || mlDatasetInfo;
+    if (info && (info.numeric_columns?.length || info.all_columns?.length)) {
+        apply(info);
+        return;
+    }
+
     fetch("/dataset-info")
         .then(response => response.json())
-        .then(info => {
-            if (info.error || !Array.isArray(info.numeric_columns)) {
-                if (info.error) showToast(info.error, "warning");
+        .then(data => {
+            if (data.error) {
+                showToast(data.error, "warning");
                 return;
             }
-
-            clusteringColumns = info.numeric_columns;
-            const featureBox = document.getElementById("clusteringFeatures");
-            if (!featureBox) return;
-
-            featureBox.innerHTML = clusteringColumns.map(col => `
-                <div class="form-check">
-                    <input class="form-check-input" type="checkbox" value="${col}">
-                    <label class="form-check-label">${col}</label>
-                </div>
-            `).join("");
+            mlDatasetInfo = data;
+            apply(data);
         })
-        .catch(error => {
-            console.error(error);
-        });
+        .catch(error => console.error(error));
 }
 
 function getSelectedClusteringFeatures() {
@@ -94,11 +93,14 @@ function getSelectedClusteringFeatures() {
 }
 
 function runClustering(algorithm) {
-    const features = getSelectedClusteringFeatures();
+    let features = getSelectedClusteringFeatures();
     const params = {};
 
     if (features.length === 0) {
-        showToast("Please select at least one feature.", "warning");
+        features = clusteringColumns.slice();
+    }
+    if (features.length === 0) {
+        showToast("Please upload a dataset first.", "warning");
         return;
     }
 
@@ -133,49 +135,63 @@ function displayClusteringResult(result) {
     const container = document.getElementById("clusteringResult");
     if (!container) return;
 
-    container.innerHTML = `
-    <div class="card shadow border-0 rounded-4">
+    const html = `
+    <div class="card border-0">
         <div class="card-body">
             <h4 class="mb-4">K-Means Result</h4>
-            <div class="row">
-                <div class="col-md-4">
-                    <div class="result-card">
-                        <h3>${result.silhouette_score ? Number(result.silhouette_score).toFixed(4) : "N/A"}</h3>
-                        <p>Silhouette Score</p>
-                    </div>
+            <div class="stat-grid">
+                <div class="result-card">
+                    <h3>${result.silhouette_score !== undefined && result.silhouette_score !== null ? Number(result.silhouette_score).toFixed(4) : "N/A"}</h3>
+                    <p>Silhouette Score</p>
                 </div>
-                <div class="col-md-4">
-                    <div class="result-card">
-                        <h3>${result.inertia ? Number(result.inertia).toFixed(4) : "N/A"}</h3>
-                        <p>Inertia</p>
-                    </div>
+                <div class="result-card">
+                    <h3>${result.inertia !== undefined && result.inertia !== null ? Number(result.inertia).toFixed(4) : "N/A"}</h3>
+                    <p>Inertia</p>
                 </div>
-                <div class="col-md-4">
-                    <div class="result-card">
-                        <h3>${result.clusters}</h3>
-                        <p>Clusters</p>
-                    </div>
+                <div class="result-card">
+                    <h3>${result.clusters}</h3>
+                    <p>Clusters</p>
                 </div>
             </div>
-            <hr>
             <div class="mt-3 mb-3">
                 <a href="/download-refined" class="btn btn-outline-primary btn-sm" download>
                     <i class="fas fa-download"></i>
                     Download Refined Data
                 </a>
             </div>
+            <div id="kmeansChart" class="chart-plot-area mt-3"></div>
             <div id="kmeansDetails"></div>
         </div>
     </div>
     `;
 
+    container.innerHTML = html;
+    if (typeof publishResult === "function") publishResult(html);
+
+    if (typeof Plotly !== "undefined" && result.plot_x && result.plot_x.length) {
+        Plotly.newPlot("kmeansChart", [{
+            x: result.plot_x,
+            y: result.plot_y,
+            mode: "markers",
+            type: "scatter",
+            marker: { color: result.labels, colorscale: "Viridis", size: 9 },
+            text: result.labels.map(label => `Cluster ${label}`)
+        }], {
+            title: "Cluster scatter",
+            xaxis: { title: "Feature 1" },
+            yaxis: { title: "Feature 2" },
+            height: 420,
+            margin: { t: 50, r: 20, b: 40, l: 40 }
+        }, { responsive: true, displayModeBar: false });
+    }
+
     const details = document.getElementById("kmeansDetails");
     if (!details) return;
 
     details.innerHTML = `
-        <h5>Cluster Centers</h5>
+        <h5 class="mt-3">Cluster Centers</h5>
         <pre>${JSON.stringify(result.centers, null, 2)}</pre>
         <h5>Labels</h5>
-        <p>${result.labels.slice(0, 50).join(", ")} ${result.labels.length > 50 ? '...': ''}</p>
+        <p>${result.labels.slice(0, 50).join(", ")} ${result.labels.length > 50 ? "...": ""}</p>
     `;
 }

@@ -18,12 +18,15 @@ function renderChartsModule() {
     if (!container) return;
 
     container.innerHTML = `
-    <div class="card shadow border-0 rounded-4 mt-4">
+    <div class="card border-0">
         <div class="card-body">
-            <h3 class="mb-4">
-                <i class="fas fa-chart-line text-primary"></i>
-                Data Visualizations
-            </h3>
+            <div class="section-title">
+                <i class="fas fa-chart-line"></i>
+                <div>
+                    <h3 class="mb-0">Data visualizations</h3>
+                    <p class="text-muted mb-0">Explore the uploaded dataset with interactive Plotly charts.</p>
+                </div>
+            </div>
 
             <div class="row g-3 align-items-end">
                 <div class="col-md-3">
@@ -77,7 +80,6 @@ function initializeChartControls() {
         })
         .catch(error => {
             console.error(error);
-            showToast("Unable to initialize chart controls.", "danger");
         });
 
     const chartTypeSelect = document.getElementById("chartTypeSelect");
@@ -190,7 +192,7 @@ function drawBarChart(dataset, xColumn, yColumn, isBarPlot = false) {
         y: Object.values(grouped),
         type: isBarPlot ? "bar" : "bar",
         name: `${yColumn} by ${xColumn}`,
-        marker: { color: "#0d6efd" }
+        marker: { color: "#6366f1" }
     };
 
     const layout = {
@@ -211,7 +213,7 @@ function drawHistogramChart(dataset, column) {
     const trace = {
         x: values,
         type: "histogram",
-        marker: { color: "#198754" }
+        marker: { color: "#06b6d4" }
     };
 
     const layout = {
@@ -236,7 +238,7 @@ function drawScatterChart(dataset, xColumn, yColumn) {
         mode: "markers",
         type: "scatter",
         name: `${yColumn} vs ${xColumn}`,
-        marker: { color: "#dc3545" }
+        marker: { color: "#8b5cf6" }
     };
 
     const layout = {
